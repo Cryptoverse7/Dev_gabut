@@ -22,9 +22,11 @@ client.once('ready', () => {
 client.on('messageCreate', async (message) => {
   if (message.author.bot) return;
 
-  await message.channel.sendTyping();
-
   try {
+    await message.channel.sendTyping();
+
+    console.log('Pesan masuk:', message.content);
+
     const userId = message.author.id;
     const previous = history.get(userId) || [];
 
@@ -47,6 +49,8 @@ client.on('messageCreate', async (message) => {
 
     const answer = response.text || 'Maaf, aku belum bisa menjawab 😅';
 
+    console.log('Balasan Gemini berhasil.');
+
     history.set(userId, [
       ...prompt,
       {
@@ -58,8 +62,11 @@ client.on('messageCreate', async (message) => {
     await message.reply(answer.slice(0, 1900));
 
   } catch (error) {
-    console.error('Gemini error:', error.message);
-    await message.reply('Aduh, AI-ku sedang bermasalah. Coba lagi sebentar ya 😅');
+    console.error('Gemini/Discord error:', error);
+
+    await message.reply(
+      'Aduh, AI-ku sedang bermasalah. Coba lagi sebentar ya 😅'
+    ).catch(() => {});
   }
 });
 
