@@ -1,6 +1,7 @@
 const { Client, GatewayIntentBits } = require('discord.js');
 const { GoogleGenAI } = require('@google/genai');
 
+// Discord Bot
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -9,14 +10,20 @@ const client = new Client({
   ]
 });
 
+// Gemini AI
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY
 });
 
+// Model bisa diubah lewat Railway Variables
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+
+// Riwayat chat setiap user
 const history = new Map();
 
 client.once('ready', () => {
-  console.log(`Dev_gabut AI online: ${client.user.tag}`);
+  console.log(`Bot online: ${client.user.tag}`);
+  console.log(`Model Gemini: ${MODEL}`);
 });
 
 client.on('messageCreate', async (message) => {
@@ -39,7 +46,7 @@ client.on('messageCreate', async (message) => {
     ];
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: MODEL,
       contents: prompt,
       config: {
         systemInstruction:
@@ -49,8 +56,9 @@ client.on('messageCreate', async (message) => {
 
     const answer = response.text || 'Maaf, aku belum bisa menjawab 😅';
 
-    console.log('Balasan Gemini berhasil.');
+    console.log('Gemini berhasil merespons.');
 
+    // Simpan riwayat chat
     history.set(userId, [
       ...prompt,
       {
@@ -59,13 +67,20 @@ client.on('messageCreate', async (message) => {
       }
     ].slice(-12));
 
+    // Balasan Discord dibatasi
     await message.reply(answer.slice(0, 1900));
 
   } catch (error) {
-    console.error('Gemini/Discord error:', error);
+    console.error('========== GEMINI ERROR ==========');
+    console.error('Nama error:', error.name);
+    console.error('Pesan error:', error.message);
+    console.error('Status:', error.status);
+    console.error('Kode:', error.code);
+    console.error('Detail:', error.details);
+    console.error('================================');
 
     await message.reply(
-      'Aduh, AI-ku sedang bermasalah. Coba lagi sebentar ya 😅'
+      'Gemini sedang error. Admin sedang mengecek masalahnya 😅'
     ).catch(() => {});
   }
 });
