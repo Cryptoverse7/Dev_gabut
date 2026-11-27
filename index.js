@@ -1,7 +1,6 @@
 const { Client, GatewayIntentBits } = require('discord.js');
 const { GoogleGenAI } = require('@google/genai');
 
-// Discord Bot
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -10,24 +9,27 @@ const client = new Client({
   ]
 });
 
-// Gemini AI
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY
 });
 
-// Model bisa diubah lewat Railway Variables
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// Model utama dan cadangan
+const MODELS = [
+  process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  'gemini-3.8-flash'
+];
 
-// Riwayat chat setiap user
 const history = new Map();
 
 client.once('ready', () => {
-  console.log(`Bot online: ${client.user.tag}`);
-  console.log(`Model Gemini: ${MODEL}`);
+  console.log(`Dev_gabut AI online: ${client.user.tag}`);
+  console.log('Model utama:', MODELS[0]);
+  console.log('Model cadangan:', MODELS[1]);
 });
 
 client.on('messageCreate', async (message) => {
   if (message.author.bot) return;
+  if (!message.content.trim()) return;
 
   try {
     await message.channel.sendTyping();
@@ -45,20 +47,43 @@ client.on('messageCreate', async (message) => {
       }
     ];
 
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'Namamu Dev_gabut. Kamu adalah teman ngobrol yang ramah, lucu, santai, dan perhatian. Jawab dalam bahasa Indonesia sehari-hari. Pahami pesan bebas, jawab pertanyaan dengan jelas, dan jangan terlalu panjang kecuali diminta.'
+    let response;
+    let usedModel;
+
+    // Coba model utama, lalu model cadangan jika gagal
+    for (const model of MODELS) {
+      try {
+        console.log('Mencoba model:', model);
+
+        response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'Namamu Dev_gabut. Kamu adalah teman ngobrol yang ramah, lucu, santai, dan perhatian. Jawab dalam bahasa Indonesia sehari-hari. Pahami pesan bebas, jawab pertanyaan dengan jelas, dan jangan terlalu panjang kecuali diminta.'
+          }
+        });
+
+        usedModel = model;
+        console.log('Berhasil menggunakan model:', model);
+        break;
+
+      } catch (modelError) {
+        console.error(`Model ${model} gagal:`);
+        console.error('Status:', modelError.status);
+        console.error('Pesan:', modelError.message);
+
+        // Kalau model pertama gagal, lanjut model berikutnya
       }
-    });
+    }
+
+    if (!response) {
+      throw new Error('Semua model Gemini gagal merespons.');
+    }
 
     const answer = response.text || 'Maaf, aku belum bisa menjawab 😅';
 
-    console.log('Gemini berhasil merespons.');
-
-    // Simpan riwayat chat
+    // Simpan riwayat percakapan
     history.set(userId, [
       ...prompt,
       {
@@ -67,20 +92,19 @@ client.on('messageCreate', async (message) => {
       }
     ].slice(-12));
 
-    // Balasan Discord dibatasi
     await message.reply(answer.slice(0, 1900));
 
   } catch (error) {
-    console.error('========== GEMINI ERROR ==========');
-    console.error('Nama error:', error.name);
-    console.error('Pesan error:', error.message);
+    console.error('====== GEMINI ERROR ======');
+    console.error('Nama:', error.name);
     console.error('Status:', error.status);
     console.error('Kode:', error.code);
+    console.error('Pesan:', error.message);
     console.error('Detail:', error.details);
-    console.error('================================');
+    console.error('=========================');
 
     await message.reply(
-      'Gemini sedang error. Admin sedang mengecek masalahnya 😅'
+      'Gemini sedang bermasalah. Coba lagi sebentar ya 😅'
     ).catch(() => {});
   }
 });
